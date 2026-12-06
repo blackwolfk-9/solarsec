@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solarsec</title>
+  <style>
+    /* Dark background, big centered numbers; readable from far away. */
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #111;
+      color: #eee;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+    }
+    /* One block per value: small label above, big number below. */
+    .box { text-align: center; }
+    .label { font-size: 1.2rem; color: #888; }
+    .value { font-size: 5rem; font-weight: bold; }
+    #status { font-size: 1.5rem; color: #8bc34a; }
+    /* "hidden" is toggled from JS to hide a field whose value is null. */
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <!-- Power in watts. -->
+  <div class="box" id="power-box">
+    <div class="label">Leistung</div>
+    <div class="value"><span id="power"></span> W</div>
+  </div>
+
+  <!-- Daily yield in kWh. -->
+  <div class="box" id="yield-box">
+    <div class="label">Tagesertrag</div>
+    <div class="value"><span id="yield"></span> kWh</div>
+  </div>
+
+  <!-- Status text: live / asleep / offline / no connection. -->
+  <div id="status">Verbinde ...</div>
+
+  <script>
+    // Short helpers to find elements by id.
+    const $ = (id) => document.getElementById(id);
+
+    // Show or hide a box depending on whether we have a value.
+    // null means "no measurement", which is different from 0.
+    function setField(boxId, spanId, value, format) {
+      const box = $(boxId);
+      if (value === null || value === undefined) {
+        box.classList.add("hidden");
+      } else {
+        box.classList.remove("hidden");
+        $(spanId).textContent = format(value);
+      }
+    }
+
+    // Status text per state sent by the server.
+    const STATUS_TEXT = {
+      live: "Live",
+      asleep: "System asleep",
+      offline: "Offline",
+    };
+
+    function connect() {
+      // Open the WebSocket to the same host the page came from.
+      const ws = new WebSocket("ws://" + location.host + "/ws");
+
+      // Called for every new sample the server pushes.
+      ws.onmessage = (event) => {
+        const sample = JSON.parse(event.data);
+        setField("power-box", "power", sample.pv_power_w,
+                 (w) => Math.round(w));
+        // Server sends Wh; show kWh with 2 decimals.
+        setField("yield-box", "yield", sample.yield_day_wh,
+                 (wh) => (wh / 1000).toFixed(2));
+        $("status").textContent = STATUS_TEXT[sample.state] || sample.state;
+      };
+
+      // Connection lost or never worked: show it, hide the old numbers
+      // and try again in 3 seconds.
+      ws.onclose = () => {
+        $("status").textContent = "Keine Verbindung";
+        $("power-box").classList.add("hidden");
+        $("yield-box").classList.add("hidden");
+        setTimeout(connect, 3000);
+      };
+    }
+
+    // Start on page load.
+    connect();
+  </script>
+</body>
+</html>
