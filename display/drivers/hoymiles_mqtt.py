@@ -23,25 +23,53 @@ def to_number(text, low, high):
 
 
 class HoymilesMqtt:
-    def __init__(self, host, port, base_topic, user, password):
+    def __init__(self, host, port, base_topic, user, password,
+                 clock=time.time):
         self.host = host
         self.port = port
         self.base_topic = base_topic
         self.user = user
         self.password = password
+        # NEW: function that returns "now". Tests can replace it.
+        self.clock = clock
         self.values = {}
+        # NEW: time of the last non-retained message (None = none yet).
+        self.last_seen = None
+        # NEW: status values, None until we have heard about them.
+        self.dtu_online = None
+        self.reachable = {}  # serial number -> True/False
 
     def handle_message(self, topic, payload, retained):
+        # NEW: a fresh (non-retained) message proves OpenDTU is alive.
+        if not retained:
+            self.last_seen = self.clock()
+
         if topic.endswith("ac/power"):
             self.values["power"] = to_number(payload, 0, 100_000)
         elif topic.endswith("ac/yieldday"):
             self.values["yieldday"] = to_number(payload, 0, 10_000_000)
+        # NEW: DTU status is the text "online" or "offline".
+        elif topic.endswith("dtu/status"):
+            self.dtu_online = payload.strip() == "online"
+        # NEW: "<serial>/status/reachable" is "0" or "1".
+        elif topic.endswith("/status/reachable"):
+            serial = topic.split("/")[-3]
+            self.reachable[serial] = payload.strip() == "1"
 
     async def read(self) -> Sample:
+        now = self.clock()
+        # Offline: DTU says so, or we heard nothing for 120 s.
+        silent = self.last_seen is None or now - self.last_seen > 120
+        online = not silent and self.dtu_online is not False
+        # Asleep: we know about inverters and none is reachable.
+        asleep = bool(self.reachable) and not any(self.reachable.values())
         return Sample(
-            ts=time.time(),
-            pv_power_w=self.values.get("power"),
+            ts=now,
+            # At night there is no power value (None, not 0).
+            pv_power_w=None if asleep else self.values.get("power"),
             yield_day_wh=self.values.get("yieldday"),
+            online=online,
+            asleep=asleep,
         )
 
     async def run(self):

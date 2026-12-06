@@ -1,3 +1,5 @@
+import asyncio
+
 from display.drivers.hoymiles_mqtt import to_number
 
 
@@ -44,4 +46,54 @@ def test_handle_message_discards_garbage():
     d = make_driver()
     d.handle_message("solar/ac/power", "abc", False)
     assert d.values["power"] is None
-    
+
+
+def make_driver_with_clock():
+    now = [1000.0]  # mutable, so the test can move time forward
+    d = HoymilesMqtt("localhost", 1883, "solar", None, None,
+                     clock=lambda: now[0])
+    return d, now
+
+
+def test_live():
+    d, now = make_driver_with_clock()
+    d.handle_message("solar/ac/power", "100", False)
+    d.handle_message("solar/123/status/reachable", "1", False)
+    s = asyncio.run(d.read())
+    assert s.state == "live"
+
+
+def test_night():
+    d, now = make_driver_with_clock()
+    d.handle_message("solar/ac/yieldday", "5000", False)
+    d.handle_message("solar/123/status/reachable", "0", False)
+    s = asyncio.run(d.read())
+    assert s.state == "asleep"
+    assert s.pv_power_w is None
+    assert s.yield_day_wh == 5000  # stays
+
+
+def test_dtu_offline():
+    d, now = make_driver_with_clock()
+    d.handle_message("solar/ac/power", "100", False)
+    d.handle_message("solar/dtu/status", "offline", False)
+    assert asyncio.run(d.read()).state == "offline"
+
+
+def test_silence():
+    d, now = make_driver_with_clock()
+    d.handle_message("solar/ac/power", "100", False)
+    now[0] += 121  # 121 seconds pass without messages
+    assert asyncio.run(d.read()).state == "offline"
+
+
+def test_garbage_value_is_none():
+    d, now = make_driver_with_clock()
+    d.handle_message("solar/ac/power", "abc", False)
+    assert asyncio.run(d.read()).pv_power_w is None
+
+
+def test_retained_is_not_alive():
+    d, now = make_driver_with_clock()
+    d.handle_message("solar/ac/power", "100", True)  # retained
+    assert asyncio.run(d.read()).state == "offline"
