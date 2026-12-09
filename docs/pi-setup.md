@@ -76,6 +76,26 @@ Leave kiosk mode with Alt+F4.
 - Broker: use the existing one, or run Mosquitto on the Pi (agree with whoever looks after OpenDTU)
 - Final check: after a power cycle the display shows real values on its own
 
+## Expo mode (fake data)
+
+For the expo, the display can run without the real inverter. A fake OpenDTU sends the same MQTT messages to a local broker, and the normal driver and page read them unchanged. The fake values use their own topic (`fake`), so they never mix with real OpenDTU data.
+
+Needs Mosquitto as a local broker (one time):
+
+```bash
+sudo apt install -y mosquitto     # Pi; on a Mac: brew install mosquitto && brew services start mosquitto
+```
+
+Start (one command). Port 8080 must be free, so stop the normal display first if it runs as a service (`sudo systemctl stop solarsec`, once step 5 exists):
+
+```bash
+.venv/bin/python -m display.expo
+```
+
+- The fake day is a sunny summer day (sunrise 6:00, sunset 20:00, peak about 780 W at 13:00), with occasional cloud dips.
+- `FAKE_SPEED=60 .venv/bin/python -m display.expo` runs one day in 24 minutes, so visitors see the curve and the night ("System asleep"). The maximum is 3600 (one day in 24 seconds).
+- If the broker is not running at start, the page shows "Offline" and the log says "is Mosquitto running?". If it stops later, the page keeps the last values for up to 2 minutes before it says "Offline" (same as with the real inverter). Once the broker runs again, values come back without a restart.
+
 ## Next steps
 
 1. Clone the repo on the Pi, install requirements, run the tests (step 3 above)
