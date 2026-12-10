@@ -92,6 +92,7 @@ Start (one command). Port 8080 must be free, so stop the normal display first if
 .venv/bin/python -m display.expo
 ```
 
+- In expo mode the page shows a yellow bar "Demo data, not a real system", so nobody takes the numbers for real ones.
 - The fake day is a sunny summer day (sunrise 6:00, sunset 20:00, peak about 780 W at 13:00), with occasional cloud dips.
 - `FAKE_SPEED=60 .venv/bin/python -m display.expo` runs one day in 24 minutes, so visitors see the curve and the night ("System asleep"). The maximum is 3600 (one day in 24 seconds).
 - If the broker is not running at start, the page shows "Offline" and the log says "is Mosquitto running?". If it stops later, the page keeps the last values for up to 2 minutes before it says "Offline" (same as with the real inverter). Once the broker runs again, values come back without a restart.
