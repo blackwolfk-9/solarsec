@@ -4,10 +4,17 @@ import os
 
 # "from display import web", not "import web": plain "web" could be
 # confused with aiohttp's own web module.
-from display import web
-from display.drivers.hoymiles_mqtt import HoymilesMqtt
+from display import drivers, web
 
 
+async def main():
+    # Which vendor we talk to is decided in display/drivers/, not here.
+    # This file only knows that a driver has run() and read().
+    driver = drivers.load(os.environ)
+    # NEW: start the web server (127.0.0.1:8080). It keeps running in the
+    # background; "app" holds the connected browsers, "runner" is for cleanup.
+    app, runner = await web.start()
+    # Start the driver loop in the background.
 async def main(demo=False):
     # Settings come from environment variables, never from the code.
     driver = HoymilesMqtt(
