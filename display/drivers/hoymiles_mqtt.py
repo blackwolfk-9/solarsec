@@ -95,3 +95,14 @@ class HoymilesMqtt:
                     log.warning("MQTT connection lost: %s", e)
                     reported = True
                 await asyncio.sleep(5)
+
+
+def from_env(env):
+    # Settings come from environment variables, never from the code.
+    return HoymilesMqtt(
+        host=env["MQTT_HOST"],
+        port=int(env.get("MQTT_PORT", "1883")),
+        base_topic=env["MQTT_BASE_TOPIC"],
+        user=env.get("MQTT_USER"),
+        password=env.get("MQTT_PASSWORD"),
+    )
