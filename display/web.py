@@ -31,21 +31,30 @@ async def websocket(request):
     return ws
 
 
-async def broadcast(app, sample: Sample):
+def to_json(sample: Sample, demo=False):
     # Turn the sample into JSON and add the computed state ("live" etc.),
     # because asdict() only copies the fields, not the property.
     data = asdict(sample)
     data["state"] = sample.state
-    text = json.dumps(data)
+    # demo is not part of Sample: it says where the values come from
+    # (expo mode), not what the solar system is doing.
+    data["demo"] = demo
+    return json.dumps(data)
+
+
+async def broadcast(app, sample: Sample):
+    text = to_json(sample, app["demo"])
     # Send to every connected browser.
     for ws in set(app["clients"]):
         await ws.send_str(text)
 
 
-async def start(host="127.0.0.1", port=8080):
+async def start(host="127.0.0.1", port=8080, demo=False):
     # Build the app, register routes, start listening.
     app = web.Application()
     app["clients"] = set()
+    # True in expo mode, so the page can say that the values are made up.
+    app["demo"] = demo
     app.add_routes([web.get("/", index), web.get("/ws", websocket)])
     runner = web.AppRunner(app)
     await runner.setup()

@@ -49,7 +49,8 @@ async def main():
     ))
     try:
         # The normal display, reading the fake topic like a real one.
-        await app.main()
+        # demo=True: the page shows a "Demo data" note next to the values.
+        await app.main(demo=True)
     finally:
         sender.cancel()
 
