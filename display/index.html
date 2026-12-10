@@ -25,9 +25,24 @@
     #status { font-size: 1.5rem; color: #8bc34a; }
     /* "hidden" is toggled from JS to hide a field whose value is null. */
     .hidden { display: none; }
+    /* Shown in expo mode only: the numbers are simulated. */
+    #demo {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 0.4rem;
+      background: #ffb300;
+      color: #111;
+      font-size: 1.2rem;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
+  <!-- Only visible when the server says the values are fake (expo mode). -->
+  <div id="demo" class="hidden">Demo data, not a real system</div>
+
   <!-- Power in watts. -->
   <div class="box" id="power-box">
     <div class="label">Leistung</div>
@@ -79,6 +94,7 @@
         setField("yield-box", "yield", sample.yield_day_wh,
                  (wh) => (wh / 1000).toFixed(2));
         $("status").textContent = STATUS_TEXT[sample.state] || sample.state;
+        $("demo").classList.toggle("hidden", !sample.demo);
       };
 
       // Connection lost or never worked: show it, hide the old numbers
