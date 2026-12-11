@@ -23,7 +23,7 @@ Hoymiles pushes values to us over MQTT. Sigenergy is the opposite: nothing is se
 ## How
 
 - New file `display/drivers/sigenergy_modbus.py`. All Modbus and Sigenergy knowledge stays in there.
-- `app.py` picks the driver from an environment variable. Today it imports `HoymilesMqtt` directly, that is the one place outside `drivers/` that has to change.
+- `load()` in `display/drivers/__init__.py` picks the driver from an environment variable. Today it always returns the Hoymiles one. Since #16 this is the only place that has to change, `app.py` stays as it is.
 - `model.py`, `web.py` and `index.html` must not change. This is the real test.
 - Host and port of the inverter come from environment variables, like the MQTT settings.
 
